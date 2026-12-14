@@ -87,6 +87,7 @@ const START_NOTES = {
   UBER: "IPO in May 2019",
   ABNB: "IPO in Dec 2020",
   CBRS: "IPO in 2025",
+  SPCX: "IPO on Nasdaq in Jun 2026",
 };
 
 function toSeries(pts, meta) {
@@ -164,11 +165,12 @@ function priceAt(series, k) {
 }
 
 function valueSeries(positions, startK, endK) {
-  // positions: [{series, shares}]
+  // positions: [{series, shares, fromK?, cash?}]. A position with fromK is
+  // held as cash until that month (a manual exception that listed later).
   const out = [];
   for (let k = startK; k <= endK; k++) {
     let v = 0;
-    for (const p of positions) v += p.shares * (priceAt(p.series, k) ?? 0);
+    for (const p of positions) v += p.fromK != null && k < p.fromK ? p.cash : p.shares * (priceAt(p.series, k) ?? 0);
     out.push(v);
   }
   return out;
@@ -192,19 +194,29 @@ function backtest(years) {
   const rows = holdingsList().map((h) => {
     const s = H[h.symbol];
     if (!s) return { ...h, status: "nodata", ret: null };
+    if (h.exception) {
+      // Manual exception: always held, never ranked. If it listed after the
+      // start, it's bought in its first month and its share is cash until then.
+      const fromK = s.first > startK ? s.first : null;
+      const p0 = priceAt(s, fromK ?? startK), p1 = priceAt(s, endK);
+      return { ...h, series: s, p0, fromK, ret: p1 / p0 - 1, status: "pinned" };
+    }
     if (s.first > startK) return { ...h, series: s, status: "na", ret: null };
     const p0 = priceAt(s, startK), p1 = priceAt(s, endK);
     return { ...h, series: s, p0, ret: p1 / p0 - 1, status: "held" };
   });
 
-  const eligible = rows.filter((r) => r.status === "held").sort((a, b) => a.ret - b.ret);
-  eligible.slice(0, DROP_COUNT).forEach((r) => (r.status = "dropped"));
-  const held = eligible.filter((r) => r.status === "held");
+  const ranked = rows.filter((r) => r.status === "held").sort((a, b) => a.ret - b.ret);
+  ranked.slice(0, DROP_COUNT).forEach((r) => (r.status = "dropped"));
+  const pinned = rows.filter((r) => r.status === "pinned");
+  const eligible = ranked.concat(pinned);
+  const held = eligible.filter((r) => r.status === "held" || r.status === "pinned");
   const w = 1 / held.length;
   held.forEach((r) => (r.weight = w));
 
-  const strat = valueSeries(held.map((r) => ({ series: r.series, shares: (START * w) / r.p0 })), startK, endK);
-  const all = valueSeries(eligible.map((r) => ({ series: r.series, shares: START / eligible.length / r.p0 })), startK, endK);
+  const position = (r, amount) => ({ series: r.series, shares: amount / r.p0, fromK: r.fromK ?? null, cash: amount });
+  const strat = valueSeries(held.map((r) => position(r, START * w)), startK, endK);
+  const all = valueSeries(eligible.map((r) => position(r, START / eligible.length)), startK, endK);
   const benchVals = bench ? valueSeries([{ series: bench, shares: START / priceAt(bench, startK) }], startK, endK) : null;
 
   const labels = [];
@@ -215,6 +227,7 @@ function backtest(years) {
     strategy: { values: strat, ...stats(strat, months) },
     all: { values: all, ...stats(all, months) },
     bench: benchVals ? { values: benchVals, ...stats(benchVals, months) } : null,
+    pinned,
     missing: rows.filter((r) => r.status === "na"),
     nodata: rows.filter((r) => r.status === "nodata"),
   };
@@ -229,9 +242,10 @@ function renderHero(bt) {
   const reasons = [];
   if (missing.length) reasons.push(`${joinAnd(missing)} ${missing.length === 1 ? "has" : "have"} no price history that far back`);
   if (nodata.length) reasons.push(`price history for ${joinAnd(nodata)} hasn't loaded`);
-  const weightNote = bt.held.length === 20
+  const weightNote = (bt.held.length === 20
     ? "Holds 20 stocks at 5% each."
-    : `Holds ${bt.held.length} stocks at ${(100 / bt.held.length).toFixed(2)}% each because ${reasons.join(", and ")}.`;
+    : `Holds ${bt.held.length} stocks at ${(100 / bt.held.length).toFixed(2)}% each${reasons.length ? " because " + reasons.join(", and ") : ""}.`)
+    + bt.pinned.map((p) => ` ${p.symbol} (${p.name}) is a manual exception: it isn't in the S&P 500 yet, so it's held regardless of the ranking${p.fromK != null ? `, and its share is held in cash until it started trading in ${keyLabel(p.fromK)}` : ""}.`).join("");
   const warn = nodata.length
     ? `<div class="error" style="background:#FBEFD9;color:#6B4510">${nodata.length} of the 22 stocks are missing price history${state.loadingHistory ? " and are still loading" : " because the free data plans' limits were reached"}, so these results are incomplete. ${state.loadingHistory ? "The page updates as they arrive." : "Press Refresh in a few minutes."}</div>`
     : "";
@@ -297,12 +311,13 @@ function renderTable(bt) {
     s.holdings.forEach((h, i) => {
       const r = byRow[h.symbol] || {};
       const tag = r.status === "held" ? `<span class="tag held">Held, ${(r.weight * 100).toFixed(r.weight === 0.05 ? 0 : 2)}%</span>`
+        : r.status === "pinned" ? `<span class="tag held" title="${h.exception}">Exception, ${(r.weight * 100).toFixed(r.weight === 0.05 ? 0 : 2)}%</span>`
         : r.status === "dropped" ? `<span class="tag dropped">Dropped, bottom 2</span>`
         : r.status === "na" ? `<span class="tag na" title="${START_NOTES[r.symbol] || ""}">Starts ${keyLabel(r.series.first)}</span>`
         : r.status === "nodata" ? `<span class="tag dropped">Data not loaded</span>` : "";
       html += `<tr class="${i === 0 ? "sector-start" : ""} ${r.status === "dropped" ? "is-dropped" : ""}">
         <td class="sector">${i === 0 ? s.sector : ""}</td>
-        <td><span class="tick">${h.symbol}</span><span class="name">${h.name || ""}</span>${state.history && state.history[h.symbol] && state.history[h.symbol].chainNote ? `<span class="name">History includes ${state.history[h.symbol].chainNote}</span>` : ""}</td>
+        <td><span class="tick">${h.symbol}</span><span class="name">${h.name || ""}</span>${state.history && state.history[h.symbol] && state.history[h.symbol].chainNote ? `<span class="name">History includes ${state.history[h.symbol].chainNote}</span>` : ""}${h.exception ? `<span class="name">${h.exception}${r.fromK != null ? `; return since ${keyLabel(r.fromK)}` : ""}</span>` : ""}</td>
         <td class="num">${fmtUSD(h.price, 2)}</td>
         <td class="num ${cls(h.changePct)}">${h.changePct == null ? "—" : fmtPct(h.changePct / 100, 2)}</td>
         <td class="num ${cls(r.ret)}">${fmtPct(r.ret, 0)}</td>

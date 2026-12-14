@@ -58,6 +58,7 @@ The free plan allows 50 requests an hour and 1,000 a day. To stay well under tha
 - Monthly history for every stock is saved in Netlify Blobs (store `price-history`) and refreshed at most once every 20 hours, so data providers are only called for stocks the site hasn't seen before. If a provider's limit is hit, the saved copy is used.
 - `netlify/functions/refresh-history.mjs` runs every weekday at 22:30 UTC to refresh the 22 sector stocks, SPY, and the stalest other saved stocks (up to 40 requests).
 - The 22 sector stocks are listed in `netlify/lib/sectors.mjs`.
+- Manual exceptions (stocks held outside the rules) are in `EXCEPTIONS` in the same file. SPCX (SpaceX) replaced GE in Industrials in Dec 2026 as an exception: not yet in the S&P 500, never dropped by the bottom-two cut, and held as cash in backtests until it listed in Jun 2026. Remove it from `EXCEPTIONS` once S&P adds it to the index.
 
 ## Annual Sector Select (`/annual.html`)
 - Every January 1 (December close), rebalances into that year's two largest stocks per sector in equal amounts and holds for the year, over 1, 3, 5, 10 or 20 years. Compared with the S&P 500 and with today's 22 held over the same span. Includes a sector pie for any year (when bought or at year end), a year-by-year table and the holdings grid. Same layout as the Sector portfolio page.

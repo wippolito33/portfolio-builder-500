@@ -6,7 +6,7 @@
 // for 5 minutes, so Tiingo is hit at most ~12 times an hour no matter how many
 // times the page is opened or refreshed.
 import { getQuotes, json, key } from "../lib/tiingo.mjs";
-import { SECTORS } from "../lib/sectors.mjs";
+import { SECTORS, EXCEPTIONS } from "../lib/sectors.mjs";
 
 const QUOTE_CACHE_SECONDS = 300; // 5 minutes
 
@@ -32,7 +32,7 @@ export default async () => {
 
   const sectors = Object.entries(SECTORS).map(([sector, list]) => ({
     sector,
-    holdings: list.map(([symbol, name]) => ({ symbol, name, ...(bySym[symbol] || {}) })),
+    holdings: list.map(([symbol, name]) => ({ symbol, name, ...(EXCEPTIONS[symbol] ? { exception: EXCEPTIONS[symbol] } : {}), ...(bySym[symbol] || {}) })),
   }));
 
   return json(
