@@ -21,7 +21,7 @@ async function loadSector() {
   const r = await fetch("/api/portfolio");
   const p = await r.json().catch(() => null);
   if (!r.ok || !p || p.error) throw new Error((p && p.message) || "Couldn't load the sector portfolio.");
-  cmp.picks = p.sectors.flatMap((s) => s.holdings.map((h) => ({ symbol: h.symbol, name: h.name, sector: s.sector })));
+  cmp.picks = p.sectors.flatMap((s) => s.holdings.map((h) => ({ symbol: h.symbol, name: h.name, sector: s.sector, exception: h.exception || null })));
   const syms = cmp.picks.map((h) => h.symbol).concat(BENCH);
   try {
     const hr = await fetch("/api/history?symbols=" + encodeURIComponent(syms.join(",")));
@@ -149,21 +149,29 @@ function sectorFor22(years) {
   const endK = cmp.endK, startK = endK - years * 12;
   const rows = cmp.picks.map((h) => {
     const s = DATA.series[h.symbol];
-    if (!s || !s.map || s.first > startK) return { ...h, na: true };
+    if (!s || !s.map) return { ...h, na: true };
+    if (h.exception) {
+      // Manual exception (e.g. SPCX): always held, never ranked; cash until it listed.
+      const fromK = s.first > startK ? s.first : null;
+      return { ...h, s, fromK, p0: priceAt(s, fromK ?? startK), pinned: true };
+    }
+    if (s.first > startK) return { ...h, na: true };
     const p0 = priceAt(s, startK);
     return { ...h, s, p0, r: priceAt(s, endK) / p0 - 1 };
   });
-  const elig = rows.filter((r) => !r.na).sort((a, b) => a.r - b.r);
-  const held = elig.slice(DROP_COUNT);
+  const ranked = rows.filter((r) => !r.na && !r.pinned).sort((a, b) => a.r - b.r);
+  const pinned = rows.filter((r) => r.pinned);
+  const elig = ranked.concat(pinned);
+  const held = ranked.slice(DROP_COUNT).concat(pinned);
   const valuePath = (list) => {
     const out = [];
-    for (let k = startK; k <= endK; k++) out.push(list.reduce((a, h) => a + (10000 / list.length) * (priceAt(h.s, k) / h.p0), 0));
+    for (let k = startK; k <= endK; k++) out.push(list.reduce((a, h) => a + (10000 / list.length) * (h.fromK != null && k < h.fromK ? 1 : priceAt(h.s, k) / h.p0), 0));
     return out;
   };
   return {
     strat: stats(pathToRets(valuePath(held))),
     all: stats(pathToRets(valuePath(elig))),
-    dropped: elig.slice(0, DROP_COUNT).map((h) => h.symbol),
+    dropped: ranked.slice(0, DROP_COUNT).map((h) => h.symbol),
     missing: rows.filter((r) => r.na).map((r) => r.symbol),
     held: held.length,
   };
