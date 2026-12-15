@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sector Rotation · Portfolio Builder 500</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📈</text></svg>" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --paper: #F6F8F7;
+    --surface: #FFFFFF;
+    --ink: #102A43;
+    --slate: #52606D;
+    --rule: #D9E2EC;
+    --brass: #B7791F;
+    --gain: #12805C;
+    --loss: #C2362B;
+    --serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+    --sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font: 400 16px/1.5 var(--sans);
+    font-variant-numeric: tabular-nums;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  header.top { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 28px 0 8px; flex-wrap: wrap; }
+  .brand { font: 400 2.25rem/1 var(--serif); margin: 0; letter-spacing: -0.01em; }
+  .firm { color: var(--slate); font-size: 0.875rem; margin-top: 6px; }
+  .status { font-size: 0.875rem; color: var(--slate); display: flex; align-items: center; gap: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rule); }
+  .dot.live { background: var(--gain); box-shadow: 0 0 0 4px rgba(18,128,92,.15); }
+  .dot.warn { background: var(--brass); }
+  button.ghost { font: 500 0.875rem var(--sans); color: var(--ink); background: none; border: 1px solid var(--rule); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  button.ghost:hover { border-color: var(--ink); }
+
+  /* Hero: the backtest headline */
+  .hero { padding: 40px 0 8px; border-bottom: 1px solid var(--rule); }
+  .periods { display: inline-flex; border: 1px solid var(--ink); border-radius: 999px; overflow: hidden; margin-bottom: 28px; }
+  .periods button { font: 500 0.9375rem var(--sans); background: none; color: var(--ink); border: 0; padding: 8px 16px; cursor: pointer; }
+  .periods button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .headline { font: 400 clamp(2rem, 4.6vw, 3.5rem)/1.08 var(--serif); margin: 0 0 12px; max-width: 22ch; letter-spacing: -0.015em; }
+  .headline .amt { color: var(--brass); }
+  .sub { color: var(--slate); max-width: 64ch; margin: 0 0 28px; }
+
+  .compare { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--rule); }
+  .compare > div { padding: 18px 20px 20px 0; }
+  .compare > div + div { padding-left: 20px; border-left: 1px solid var(--rule); }
+  .compare h3 { font: 500 0.9375rem var(--sans); margin: 0 0 6px; display: flex; align-items: center; gap: 8px; }
+  .swatch { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+  .compare .big { font: 400 2rem/1.1 var(--serif); }
+  .compare dl { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 2px 14px; margin: 8px 0 0; font-size: 0.875rem; color: var(--slate); }
+  .compare dd { margin: 0; color: var(--ink); }
+
+  .chart-box { position: relative; height: 360px; margin: 8px 0 32px; }
+
+  /* Holdings */
+  section.holdings { padding: 36px 0 24px; }
+  .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+  h2 { font: 400 1.75rem/1.2 var(--serif); margin: 0; }
+  .note { font-size: 0.875rem; color: var(--slate); }
+  .table-scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; min-width: 760px; }
+  th { text-align: left; font-weight: 500; color: var(--slate); font-size: 0.8125rem; padding: 10px 14px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+  td { padding: 10px 14px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  th.num, td.num { text-align: right; }
+  tr.sector-start td { border-top: 1px solid var(--rule); }
+  td.sector { color: var(--slate); font-size: 0.875rem; width: 190px; }
+  .tick { font-weight: 600; }
+  .name { color: var(--slate); font-size: 0.8125rem; display: block; max-width: 26ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .up { color: var(--gain); }
+  .down { color: var(--loss); }
+  .tag { font-size: 0.8125rem; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .tag.held { background: #E6F2EE; color: var(--gain); }
+  .tag.dropped { background: #FBE9E7; color: var(--loss); }
+  .tag.na { background: #EEF1F4; color: var(--slate); }
+  tr.is-dropped td:not(.sector) { opacity: .7; }
+
+  .error { background: #FBE9E7; color: var(--loss); border-radius: 8px; padding: 12px 16px; margin: 16px 0; }
+  .loading { color: var(--slate); padding: 40px 0; }
+
+  section.mix { padding: 36px 0 8px; border-bottom: 1px solid var(--rule); }
+  .seg { display: inline-flex; border: 1px solid var(--ink); border-radius: 999px; overflow: hidden; }
+  .seg button { font: 500 0.875rem var(--sans); background: none; color: var(--ink); border: 0; padding: 6px 14px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .mix-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 8px 0 24px; }
+  .pie-box { position: relative; height: 400px; }
+  .mix-table { max-width: 720px; }
+  .mix-table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; min-width: 0; background: none; }
+  .mix-table td { padding: 6px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  .mix-table tr:last-child td { border-bottom: 0; }
+  .mix-table .sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; vertical-align: -1px; margin-right: 8px; }
+  .mix-table .tk { color: var(--slate); font-size: 0.8125rem; }
+  .picks td, .picks th { text-align: center; white-space: nowrap; }
+  .picks td:first-child, .picks th:first-child { text-align: left; }
+  .picks .new { color: var(--brass); font-weight: 600; }
+  .year-tables h3 { font: 600 1rem/1.3 var(--sans); margin: 28px 0 8px; }
+  .msg { background: #FBEFD9; color: #6B4510; border-radius: 8px; padding: 12px 16px; margin: 16px 0 0; font-size: 0.9375rem; }
+  select.year { font: 500 0.875rem var(--sans); color: var(--ink); border: 1px solid var(--ink); border-radius: 999px; padding: 6px 12px; background: var(--surface); }
+  .mix-controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  footer { border-top: 1px solid var(--rule); padding: 20px 0 40px; font-size: 0.8125rem; color: var(--slate); }
+  footer p { max-width: 90ch; margin: 0 0 8px; }
+  footer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 32px; align-items: end; }
+  .contact { display: flex; gap: 16px; align-items: center; font-size: 0.875rem; color: var(--slate); font-style: normal; line-height: 1.45; }
+  .contact img { width: 104px; height: 104px; border-radius: 8px; object-fit: cover; flex: none; box-shadow: 0 0 0 1px var(--rule); }
+  .contact .who { font: 400 1.25rem/1.2 var(--serif); color: var(--ink); }
+  .contact a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--rule); }
+  .contact a:hover { border-bottom-color: var(--ink); }
+  @media (max-width: 720px) { footer { grid-template-columns: 1fr; } }
+
+  nav.pages { display: flex; gap: 24px; border-bottom: 1px solid var(--rule); margin-top: 12px; overflow-x: auto; scrollbar-width: none; }
+  nav.pages a { white-space: nowrap; }
+  nav.pages a { color: var(--slate); text-decoration: none; font-weight: 500; font-size: 0.9375rem; padding: 10px 0; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  nav.pages a:hover { color: var(--ink); }
+  nav.pages a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--ink); }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+
+  @media (max-width: 720px) {
+    .compare { grid-template-columns: 1fr; }
+    .compare > div + div { border-left: 0; padding-left: 0; border-top: 1px solid var(--rule); }
+    .chart-box { height: 280px; }
+    .mix-grid { grid-template-columns: minmax(0, 1fr); }
+    .pie-box { height: 280px; }
+    td.sector { width: auto; }
+  }
+
+  .mix-table td.num { text-align: right; white-space: nowrap; }
+  .mix-table .role { color: var(--slate); font-size: 0.8125rem; }
+  .mix-table tr.sub td { color: var(--slate); font-size: 0.875rem; border-bottom: 0; }
+  .mix-grid.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+  .holdings-table td.sleeve { color: var(--slate); font-size: 0.875rem; width: 200px; }
+  .holdings-table .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 8px; vertical-align: 0; }
+  ul.rules { margin: 0; padding-left: 20px; max-width: 72ch; display: grid; gap: 6px; }
+  section.notes { padding: 32px 0 28px; }
+  @media (max-width: 900px) { .mix-grid.two { grid-template-columns: minmax(0, 1fr); } }
+
+  /* Sector rotation */
+  .leaders { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--rule); margin-bottom: 8px; }
+  .leaders > div { padding: 16px 20px 18px 0; }
+  .leaders > div + div { padding-left: 20px; border-left: 1px solid var(--rule); }
+  .leaders h3 { font: 500 0.9375rem var(--sans); margin: 0 0 8px; }
+  .leaders ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+  .leaders .v { float: right; }
+  .map-box { position: relative; height: 520px; margin: 8px 0 8px; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 12px; }
+  .rs-box { position: relative; height: 420px; margin: 8px 0 8px; }
+  section.block { padding: 36px 0 24px; border-bottom: 1px solid var(--rule); }
+  .legend { display: flex; gap: 8px 16px; flex-wrap: wrap; font-size: 0.8125rem; color: var(--slate); margin: 8px 0 0; }
+  .legend button { font: 500 0.8125rem var(--sans); color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; padding: 3px 10px 3px 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .legend button[aria-pressed="false"] { opacity: .4; }
+  .legend .sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .tag.lead { background: #E6F2EE; color: var(--gain); }
+  .tag.weak { background: #FBEFD9; color: #6B4510; }
+  .tag.lag { background: #FBE9E7; color: var(--loss); }
+  .tag.impr { background: #E8F0F8; color: #1F5A8C; }
+  table.heat { min-width: 820px; }
+  #scoreTable th, #scoreTable td { padding-left: 10px; padding-right: 10px; }
+  table.heat td.c { text-align: center; font-size: 0.8125rem; padding: 8px 4px; }
+  table.heat th.c { text-align: center; }
+  .quad-key { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 12px 0 0; font-size: 0.875rem; color: var(--slate); }
+  .quad-key b { color: var(--ink); font-weight: 600; display: block; }
+  @media (max-width: 720px) {
+    .leaders { grid-template-columns: 1fr; }
+    .leaders > div + div { border-left: 0; padding-left: 0; border-top: 1px solid var(--rule); }
+    .map-box { height: 380px; }
+    .rs-box { height: 300px; }
+    .quad-key { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1 class="brand">Portfolio Builder 500</h1>
+      <div class="firm">Bill Ippolito, Alexander Capital, L.P.</div>
+    </div>
+    <div class="status">
+      <span class="dot" id="dot"></span>
+      <span id="statusText">Loading price history…</span>
+    </div>
+  </header>
+  <nav class="pages" aria-label="Pages">
+    <a href="/">Sector portfolio</a>
+    <a href="/analyze.html">Analyze a portfolio</a>
+    <a href="/compare.html">Compare</a>
+    <a href="/annual.html">Annual Sector Select</a>
+    <a href="/growth.html">Aggressive Growth Model</a>
+    <a href="/rotation.html" aria-current="page">Sector Rotation</a>
+    <a href="/diversify.html">Am I Diversified?</a>
+    <a href="/retire.html">Retirement Planner</a>
+  </nav>
+
+  <section class="hero" aria-live="polite">
+    <h2 class="headline" id="headline">Where the market is rotating</h2>
+    <p class="sub" id="heroSub">Loading sector price history…</p>
+    <div class="leaders" id="leaders" hidden>
+      <div><h3>Strongest vs the S&amp;P 500 (3 months)</h3><ol id="topList"></ol></div>
+      <div><h3>Weakest vs the S&amp;P 500 (3 months)</h3><ol id="bottomList"></ol></div>
+    </div>
+  </section>
+
+  <section class="block" id="mapSection" hidden>
+    <div class="section-head">
+      <h2>Rotation map</h2>
+      <span class="note" id="mapNote"></span>
+    </div>
+    <div class="map-box"><canvas id="map" aria-label="Sector rotation map: 12-month versus 3-month performance relative to the S&amp;P 500"></canvas></div>
+    <div class="quad-key">
+      <div><b>Leading</b>Ahead of the S&amp;P 500 over 12 months and still pulling ahead over 3.</div>
+      <div><b>Weakening</b>Ahead over 12 months, but falling behind lately.</div>
+      <div><b>Lagging</b>Behind over 12 months and still falling behind.</div>
+      <div><b>Improving</b>Behind over 12 months, but catching up lately.</div>
+    </div>
+    <p class="note" style="margin-top:12px">Sectors tend to move counterclockwise: Improving, then Leading, Weakening, Lagging. Each tail shows where the sector stood at the last three month-ends.</p>
+  </section>
+
+  <section class="holdings" id="tableSection" hidden>
+    <div class="section-head">
+      <h2>Sector scoreboard</h2>
+      <span class="note" id="tableNote"></span>
+    </div>
+    <div class="table-scroll"><table id="scoreTable"></table></div>
+  </section>
+
+  <section class="block" id="heatSection" hidden>
+    <div class="section-head">
+      <h2>Month by month vs the S&amp;P 500</h2>
+      <span class="note">Each cell: the sector's return that month minus SPY's</span>
+    </div>
+    <div class="table-scroll"><table class="heat" id="heatTable"></table></div>
+  </section>
+
+  <section class="block" id="rsSection" hidden>
+    <div class="section-head">
+      <h2>Relative strength</h2>
+      <div class="seg" role="group" aria-label="Relative strength period" id="rsSeg">
+        <button type="button" data-y="1" aria-pressed="true">1 yr</button>
+        <button type="button" data-y="3" aria-pressed="false">3 yrs</button>
+        <button type="button" data-y="5" aria-pressed="false">5 yrs</button>
+      </div>
+    </div>
+    <p class="note">Each sector's price divided by SPY's, set to 100 at the start. A rising line means the sector is beating the S&amp;P 500. Tap a sector to show or hide it.</p>
+    <div class="rs-box"><canvas id="rs" aria-label="Relative strength of each sector versus the S&amp;P 500"></canvas></div>
+    <div class="legend" id="rsLegend"></div>
+  </section>
+
+  <footer>
+    <div>
+    <p>Sector performance uses the 11 Select Sector SPDR ETFs as stand-ins for the S&amp;P 500 sectors, with dividends reinvested (adjusted close). Returns are measured from month-end closes to the latest close, so the most recent month is month to date. The rotation map is a simplified, in-house version of a relative rotation graph, not the trademarked RRG&reg; calculation. Sector leadership changes and past relative strength does not predict future returns. Investing involves risk, including possible loss of principal.</p>
+    <p>Market data from Tiingo and Twelve Data, may be delayed. Illustrative model for discussion only; not a recommendation or an offer. Review with compliance before sharing any output with clients or prospects.</p>
+    </div>
+    <address class="contact">
+      <img src="bill-ippolito.jpg?v=3" alt="Bill Ippolito" width="104" height="104" />
+      <div>
+        <div class="who">Bill Ippolito</div>
+        Financial Advisor, Alexander Capital, L.P.<br />
+        <a href="tel:+17327845789">(732) 784-5789</a><br />
+        <a href="mailto:bippolito@alexandercapitallp.com">bippolito@alexandercapitallp.com</a><br />
+        <a href="https://alexandercapitalvm.com" target="_blank" rel="noopener">alexandercapitalvm.com</a><br />
+        10 Drs James Parker Blvd, Ste 202<br />Red Bank, NJ 07701
+      </div>
+    </address>
+  </footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="common.js"></script>
+<script src="rotation.js"></script>
+</body>
+</html>
