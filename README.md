@@ -77,6 +77,12 @@ The free plan allows 50 requests an hour and 1,000 a day. To stay well under tha
 - Asset class and sector come from `public/sectors.js`; foreign companies listed in the U.S. (TSM, ASML, NVO, etc.) are in the `FOREIGN` list in `diversify.js` and count as international. Funds aren't broken into their holdings.
 - Holdings entered as shares are priced with `/api/quotes` (one Tiingo request per 40 tickers), falling back to the last saved month-end price.
 
+## Sector Rotation (`/rotation.html`)
+- Tracks which sectors are gaining or losing ground against the S&P 500, using the 11 Select Sector SPDR ETFs (XLK, XLC, XLY, XLF, XLV, XLP, XLE, XLI, XLB, XLU, XLRE) and SPY. Code in `public/rotation.js`.
+- Rotation map: each sector plotted by its 12-month return vs SPY (trend, x-axis) and 3-month return vs SPY (momentum, y-axis), with tails for the last three month-ends. Quadrants: Leading, Weakening, Lagging, Improving. A simplified in-house version of a relative rotation graph; the windows are constants at the top of `rotation.js`.
+- Also: a scoreboard ranked by 3-month relative return (month to date, 3/6/12 months, YTD, today's move), a 12-month heatmap of each month's return minus SPY's, and relative-strength lines (sector / SPY, 1, 3 or 5 years).
+- Uses saved monthly history (12 symbols, refreshed by the nightly job) and one `/api/quotes` request.
+
 ## Retirement Planner (`/retire.html`)
 
 A standalone copy of Jake Ippolito's Retirement Planning Calculator, restyled to match the site. `retire-calc.js` holds the calculations, ported unchanged (checked against the original on 3,000 random inputs with zero differences); `retire.js` runs the page. "View report" requires a name and email, and it sends the request to Bill's Google Sheet script (`SHEET_URL` in `retire.js`), which records the lead and emails the client a PDF of the report with a copy to Bill. The script's code lives in the retirement-calculator repo at `apps-script/Code.gs`. The report can be printed or saved as PDF from the browser.
